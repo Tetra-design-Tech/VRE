@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Ultimate VR Sandbox with 3D Humanoid Avatar</title>
+    <!-- A-Frame VR Framework -->
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <!-- Procedural Environment Component -->
+    <script src="https://unpkg.com/aframe-environment-component@1.3.3/dist/aframe-environment-component.min.js"></script>
+
+    <style>
+      #ui-container {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        font-family: monospace;
+      }
+      .panel-row {
+        display: flex;
+        gap: 8px;
+        background: rgba(15, 23, 42, 0.85);
+        padding: 10px 14px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        align-items: center;
+      }
+      .slot {
+        width: 45px;
+        height: 45px;
+        border: 2px solid #64748b;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 10px;
+        cursor: pointer;
+        user-select: none;
+        transition: transform 0.1s ease;
+      }
+      .slot:hover {
+        transform: scale(1.05);
+      }
+      .slot.selected {
+        border-color: #38bdf8;
+        box-shadow: 0 0 10px #38bdf8;
+      }
+      select, button {
+        background: #1e293b;
+        color: #38bdf8;
+        border: 1px solid #334155;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+        outline: none;
+        font-family: monospace;
+      }
+      button:hover {
+        background: #334155;
+      }
+      #record-btn {
+        background: #b71c1c;
+        color: white;
+      }
+      #record-btn.recording {
+        background: #2e7d32;
+        animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.6; }
+        100% { opacity: 1; }
+      }
+      #instructions {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        z-index: 999;
+        color: white;
+        background: rgba(15, 23, 42, 0.85);
+        padding: 14px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        font-family: sans-serif;
+        font-size: 13px;
+        pointer-events: none;
+      }
+    </style>
+
+    <script>
+      // A-Frame Custom Component translating Java's build3DAvatarMesh() logic & continuous rotation
+      AFRAME.registerComponent('humanoid-avatar', {
+        init: function () {
+          const skin = '#E6AF8C';
+          const shirt = '#2878DC';
+          const shirtDark = '#1C5BB3';
+          const pants = '#283246';
+          const eyes = '#1E1E1E';
+
+          // Helper to create body parts using relative bounds matching Java's add3DCube
+          const createPart = (w, h, d, x, y, z, color) => {
+            const box = document.createElement('a-box');
+            box.setAttribute('width', w);
+            box.setAttribute('height', h);
+            box.setAttribute('depth', d);
+            box.setAttribute('position', `${x + w / 2} ${-(y + h / 2)} ${z + d / 2}`);
+            box.setAttribute('color', color);
+            this.el.appendChild(box);
+          };
+
+          // 1. Head & Eyes
+          createPart(0.7, 0.7, 0.7, -0.35, -1.2, -0.35, skin);
+          createPart(0.12, 0.12, 0.05, -0.2, -1.0, 0.36, eyes);
+          createPart(0.12, 0.12, 0.05, 0.08, -1.0, 0.36, eyes);
+
+          // 2. Torso
+          createPart(1.0, 1.0, 0.5, -0.5, -0.4, -0.25, shirt);
+
+          // 3. Arms
+          createPart(0.28, 0.9, 0.4, -0.8, -0.4, -0.2, shirtDark);
+          createPart(0.28, 0.9, 0.4, 0.52, -0.4, -0.2, shirtDark);
+
+          // 4. Legs
+          createPart(0.4, 1.0, 0.4, -0.45, 0.6, -0.2, pants);
+          createPart(0.4, 1.0, 0.4, 0.05, 0.6, -0.2, pants);
+        },
+        tick: function (time, timeDelta) {
+          // Replicates the Y-axis rotation timer loop (~60FPS) from Java Swing
+          this.el.object3D.rotation.y += (timeDelta / 1000) * 0.6;
+        }
+      });
+    </script>
+  </head>
+  <body>
+
+    <!-- On-Screen Instructions -->
+    <div id="instructions">
+      <b>Controls:</b><br>
+      • <b>WASD / Arrow Keys:</b> Move around<br>
+      • <b>Mouse Click:</b> Place Selected Block<br>
+      • <b>Shift + Click:</b> Mine / Destroy Block<br>
+      • <b>Keys 1-5:</b> Quick Select Blocks
+    </div>
+
+    <!-- Interactive UI Panel & Recorder -->
+    <div id="ui-container">
+      <div class="panel-row">
+        <label style="color: white; font-size: 12px;">SCENERY:</label>
+        <select id="env-select" onchange="changeEnvironment(this.value)">
+          <option value="forest">🌲 Ancient Forest</option>
+          <option value="egypt">🏜️ Egyptian Desert</option>
+          <option value="volcano">🌋 Volcanic Wasteland</option>
+          <option value="japan">🌸 Japanese Garden</option>
+          <option value="tron">🌐 Neon Tron Grid</option>
+          <option value="starry">🌌 Starry Night</option>
+          <option value="puydesancy">🏔️ Puy de Sancy (360 Photo)</option>
+        </select>
+        <button id="record-btn" onclick="toggleRecording()">🔴 Start Recording</button>
+      </div>
+
+      <div class="panel-row">
+        <div class="slot selected" id="slot-1" style="background: #2e7d32;" onclick="selectBlock('#2e7d32', 1)">Grass</div>
+        <div class="slot" id="slot-2" style="background: #5d4037;" onclick="selectBlock('#5d4037', 2)">Dirt</div>
+        <div class="slot" id="slot-3" style="background: #616161;" onclick="selectBlock('#616161', 3)">Stone</div>
+        <div class="slot" id="slot-4" style="background: #b71c1c;" onclick="selectBlock('#b71c1c', 4)">Brick</div>
+        <div class="slot" id="slot-5" style="background: #0288d1;" onclick="selectBlock('#0288d1', 5)">Glass</div>
+      </div>
+    </div>
+
+    <a-scene xr-mode-ui="enabled: true;">
+
+      <!-- Dynamic Environment -->
+      <a-entity id="world-env" environment="preset: forest; skyType: atmosphere; lighting: distant; ground: hills; shadow: true;"></a-entity>
+
+      <!-- 360 Sky Sphere -->
+      <a-sky id="pano-sky" src="puydesancy.jpg" rotation="0 -130 0" visible="false"></a-sky>
+      <a-text id="pano-label" font="kelsonsans" value="Puy de Sancy, France" width="6" position="-2.5 3 -1.5" rotation="0 15 0" visible="false"></a-text>
+
+      <!-- Animated 3D Humanoid Avatar entity converted from Java Swing Mesh -->
+      <a-entity id="avatar" humanoid-avatar position="0 2 -3" scale="0.8 0.8 0.8" class="clickable"></a-entity>
+
+      <!-- Player Controls -->
+      <a-entity id="rig" position="0 1.6 5">
+        <a-camera id="camera" look-controls wasd-controls="acceleration: 25">
+          <a-cursor id="cursor" color="#38bdf8" far="20" raycaster="objects: .clickable, .environmentGround"></a-cursor>
+        </a-camera>
+      </a-entity>
+
+      <!-- Initial Starter Platform -->
+      <a-box class="clickable" position="0 0.5 -2" color="#616161"></a-box>
+      <a-box class="clickable" position="1 0.5 -2" color="#616161"></a-box>
+      <a-box class="clickable" position="-1 0.5 -2" color="#616161"></a-box>
+
+    </a-scene>
+
+    <script>
+      let activeColor = '#2e7d32';
+      const scene = document.querySelector('a-scene');
+      const envEntity = document.getElementById('world-env');
+      const panoSky = document.getElementById('pano-sky');
+      const panoLabel = document.getElementById('pano-label');
+
+      // 1. Environment Switcher
+      function changeEnvironment(presetName) {
+        if (presetName === 'puydesancy') {
+          envEntity.setAttribute('visible', 'false');
+          envEntity.removeAttribute('environment');
+          panoSky.setAttribute('visible', 'true');
+          panoLabel.setAttribute('visible', 'true');
+        } else {
+          panoSky.setAttribute('visible', 'false');
+          panoLabel.setAttribute('visible', 'false');
+          envEntity.setAttribute('visible', 'true');
+          envEntity.setAttribute('environment', `preset: ${presetName}; shadow: true;`);
+        }
+      }
+
+      // 2. Hotbar Block Selection
+      function selectBlock(color, slotNum) {
+        activeColor = color;
+        document.querySelectorAll('.slot').forEach(s => s.classList.remove('selected'));
+        document.getElementById(`slot-${slotNum}`).classList.add('selected');
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === '1') selectBlock('#2e7d32', 1);
+        if (e.key === '2') selectBlock('#5d4037', 2);
+        if (e.key === '3') selectBlock('#616161', 3);
+        if (e.key === '4') selectBlock('#b71c1c', 4);
+        if (e.key === '5') selectBlock('#0288d1', 5);
+      });
+
+      // 3. Voxel Placement & Mining
+      scene.addEventListener('click', (e) => {
+        const cursor = document.getElementById('cursor');
+        const raycaster = cursor.components.raycaster;
+        const intersection = raycaster.getIntersection(e.target);
+
+        if (!intersection) return;
+
+        const clickedElement = intersection.object.el;
+
+        if (e.shiftKey) {
+          if (clickedElement && clickedElement.tagName.toLowerCase() === 'a-box') {
+            clickedElement.parentNode.removeChild(clickedElement);
+          }
+          return;
+        }
+
+        const point = intersection.point;
+        const normal = intersection.face ? intersection.face.normal : { x: 0, y: 1, z: 0 };
+
+        const posX = Math.floor(point.x + normal.x * 0.5) + 0.5;
+        const posY = Math.max(0.5, Math.floor(point.y + normal.y * 0.5) + 0.5);
+        const posZ = Math.floor(point.z + normal.z * 0.5) + 0.5;
+
+        const newBlock = document.createElement('a-box');
+        newBlock.setAttribute('position', `${posX} ${posY} ${posZ}`);
+        newBlock.setAttribute('color', activeColor);
+        newBlock.setAttribute('class', 'clickable');
+
+        if (activeColor === '#0288d1') {
+          newBlock.setAttribute('material', 'opacity: 0.6; transparent: true');
+        }
+
+        newBlock.setAttribute('scale', '0 0 0');
+        newBlock.setAttribute('animation', 'property: scale; to: 1 1 1; dur: 120; easing: easeOutQuad');
+
+        scene.appendChild(newBlock);
+      });
+
+      // 4. Browser Canvas Video Recording (MediaRecorder API)
+      let mediaRecorder;
+      let recordedChunks = [];
+
+      function toggleRecording() {
+        const btn = document.getElementById('record-btn');
+        const canvas = scene.canvas;
+
+        if (!mediaRecorder || mediaRecorder.state === "inactive") {
+          recordedChunks = [];
+          const stream = canvas.captureStream(30);
+
+          try {
+            mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp9' });
+          } catch (e) {
+            mediaRecorder = new MediaRecorder(stream);
+          }
+
+          mediaRecorder.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+              recordedChunks.push(event.data);
+            }
+          };
+
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(recordedChunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = 'vr-sandbox-recording.webm';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+          };
+
+          mediaRecorder.start();
+          btn.textContent = "⏹️ Stop & Save Video";
+          btn.classList.add('recording');
+        } else {
+          mediaRecorder.stop();
+          btn.textContent = "🔴 Start Recording";
+          btn.classList.remove('recording');
+        }
+      }
+    </script>
+  </body>
+</html>

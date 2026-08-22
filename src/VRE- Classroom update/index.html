@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>VR Interactive Classroom</title>
+    <!-- A-Frame VR Framework -->
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <!-- External CSS -->
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+
+    <!-- On-Screen Instructions -->
+    <div id="instructions">
+      <b>VR Controls:</b><br>
+      • <b>WASD Keys:</b> Move Around<br>
+      • <b>Spacebar:</b> Jump<br>
+      • <b>Mouse Drag:</b> Look 360°<br>
+      • <b>Click Door/Windows:</b> Open / Close<br>
+      • <b>Hotbar Click:</b> Togssgle Build / <b>Shift+Click:</b> Mine
+    </div>
+
+    <!-- Hidden File Input for Local 360 Photo Uploads -->
+    <input type="file" id="local-file-input" accept="image/*" style="display: none;" onchange="handleFileUpload(event)">
+
+    <!-- Interactive UI Panel & Recorder -->
+    <div id="ui-container">
+      <!-- 360 Landscape, Classroom & AI Switcher Row -->
+      <div class="panel-row">
+        <label style="color: white; font-size: 12px;">360° SPHERE:</label>
+        <select id="env-select" onchange="changePresetPano(this.value)">
+          <option value="classroom">🏫 Realistic Classroom Layout</option>
+          <option value="puydesancy">🏔️ Puy de Sancy (Default)</option>
+          <option value="location">🌍 Free 360 World Location...</option>
+          <option value="space">🌌 Deep Space Galaxy</option>
+          <option value="sunset">🌅 Tropical Sunset Beach</option>
+        </select>
+        
+        <!-- Search / Upload / AI Button -->
+        <button id="search-upload-btn" onclick="openMediaPromptModal()">🔍 Search / Upload / AI</button>
+        
+        <button id="record-btn" onclick="toggleRecording()">🔴 Start Recording</button>
+      </div>
+
+      <!-- Hotbar for Block Palette / Mode Toggle -->
+      <div class="panel-row">
+        <div class="slot selected" id="slot-0" style="background: #334155;" onclick="toggleBuildMode(0)">❌ Off</div>
+        <div class="slot" id="slot-1" style="background: #2e7d32;" onclick="selectBlock('#2e7d32', 1)">Grass</div>
+        <div class="slot" id="slot-2" style="background: #5d4037;" onclick="selectBlock('#5d4037', 2)">Dirt</div>
+        <div class="slot" id="slot-3" style="background: #616161;" onclick="selectBlock('#616161', 3)">Stone</div>
+        <div class="slot" id="slot-4" style="background: #b71c1c;" onclick="selectBlock('#b71c1c', 4)">Brick</div>
+        <div class="slot" id="slot-5" style="background: #0288d1;" onclick="selectBlock('#0288d1', 5)">Glass</div>
+      </div>
+    </div>
+
+    <a-scene xr-mode-ui="enabled: true;">
+      <!-- 360 Panoramic Sky Sphere (Visible through windows) -->
+      <a-sky id="pano-sky" src="https://upload.wikimedia.org/wikipedia/commons/e/ec/Indoor_panorama_of_the_Guilin_Luzhai_Library.jpg" rotation="0 -130 0"></a-sky>
+      <a-text id="pano-label" font="kelsonsans" value="Realistic Virtual Classroom" width="6" position="-2.5 3 -1.5" rotation="0 15 0"></a-text>
+
+      <!-- Player Rig with First-Person Camera & Movement Physics -->
+      <a-entity id="rig" position="0 1.6 0" player-movement>
+        <a-camera id="camera" look-controls>
+          <a-cursor id="cursor" color="#38bdf8" far="20" raycaster="objects: .clickable"></a-cursor>
+        </a-camera>
+      </a-entity>
+
+      <!-- Dynamic Props Container (Classroom Structure, Doors, Windows, Desks) -->
+      <a-entity id="props-container"></a-entity>
+    </a-scene>
+
+    <!-- External JavaScript -->
+    <script src="script.js"></script>
+  </body>
+</html>

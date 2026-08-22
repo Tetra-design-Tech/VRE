@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Virtual Campus - Multi-Disciplinary School Edition</title>
+    <!-- A-Frame VR Framework -->
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <!-- Procedural Environment Component -->
+    <script src="https://unpkg.com/aframe-environment-component@1.3.3/dist/aframe-environment-component.min.js"></script>
+    <!-- A-Frame Physics System for Solid Collisions -->
+    <script src="https://cdn.jsdelivr.net/gh/n5ro/aframe-physics-system@v4.0.1/dist/aframe-physics-system.min.js"></script>
+
+    <style>
+      body {
+        margin: 0;
+        background: #090d16;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        overflow: hidden;
+        font-family: monospace;
+      }
+
+      #app-container {
+        position: relative;
+        width: 1280px;
+        height: 720px;
+        max-width: 100vw;
+        max-height: 100vh;
+        box-shadow: 0 0 40px rgba(56, 189, 248, 0.2);
+        border: 2px solid #334155;
+        background: #0f172a;
+        overflow: hidden;
+      }
+
+      #login-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(15, 23, 42, 0.95);
+        z-index: 9999;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .login-card {
+        background: #1e293b;
+        border: 2px solid #38bdf8;
+        border-radius: 12px;
+        padding: 24px 30px;
+        width: 400px;
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+        color: white;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .login-card h2 {
+        margin: 0 0 4px 0;
+        color: #38bdf8;
+        text-align: center;
+        font-size: 15px;
+      }
+      .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .form-group label {
+        font-size: 11px;
+        color: #94a3b8;
+      }
+      .form-group input, .form-group select {
+        background: #0f172a;
+        border: 1px solid #334155;
+        color: white;
+        padding: 8px 10px;
+        border-radius: 6px;
+        outline: none;
+        font-family: monospace;
+      }
+      .submit-btn {
+        background: #0288d1;
+        color: white;
+        border: none;
+        padding: 10px;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+        margin-top: 10px;
+        transition: background 0.2s ease;
+      }
+      .submit-btn:hover {
+        background: #039be5;
+      }
+
+      #ui-container {
+        position: absolute;
+        bottom: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .panel-row {
+        display: flex;
+        gap: 8px;
+        background: rgba(15, 23, 42, 0.85);
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        align-items: center;
+      }
+      
+      .hotbar {
+        display: flex;
+        gap: 6px;
+        background: rgba(15, 23, 42, 0.92);
+        padding: 8px;
+        border-radius: 10px;
+        border: 2px solid #334155;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+      }
+      .hotbar-slot {
+        width: 50px;
+        height: 50px;
+        background: #1e293b;
+        border: 2px solid #475569;
+        border-radius: 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 9px;
+        font-weight: bold;
+        cursor: pointer;
+        position: relative;
+        user-select: none;
+        transition: all 0.15s ease;
+      }
+      .hotbar-slot.selected {
+        border-color: #38bdf8;
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+        transform: translateY(-2px);
+      }
+      .hotbar-slot .key-num {
+        position: absolute;
+        top: 2px;
+        left: 4px;
+        font-size: 8px;
+        color: #94a3b8;
+      }
+      .item-preview {
+        width: 26px;
+        height: 26px;
+        border-radius: 4px;
+        box-shadow: inset 0 0 6px rgba(0,0,0,0.4);
+      }
+
+      #inventory-screen {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(11, 15, 25, 0.85);
+        backdrop-filter: blur(6px);
+        z-index: 1000;
+        display: none;
+        justify-content: center;
+        align-items: center;
+      }
+      .inventory-modal {
+        background: #1e293b;
+        border: 2px solid #38bdf8;
+        border-radius: 14px;
+        width: 540px;
+        padding: 20px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        color: white;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .inventory-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #334155;
+        padding-bottom: 8px;
+      }
+      .inventory-header h3 {
+        margin: 0;
+        color: #38bdf8;
+        font-size: 14px;
+      }
+      .close-inv {
+        background: #334155;
+        border: none;
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+      }
+      .inventory-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .inv-item-card {
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        transition: border 0.2s;
+      }
+      .inv-item-card:hover {
+        border-color: #38bdf8;
+        background: #162032;
+      }
+      .inv-item-info h4 {
+        margin: 0 0 4px 0;
+        font-size: 11px;
+        color: #f8fafc;
+      }
+      .inv-item-info p {
+        margin: 0;
+        font-size: 9px;
+        color: #94a3b8;
+      }
+
+      #bg-modal {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(11, 15, 25, 0.85);
+        backdrop-filter: blur(6px);
+        z-index: 1000;
+        display: none;
+        justify-content: center;
+        align-items: center;
+      }
+      .bg-card {
+        background: #1e293b;
+        border: 2px solid #38bdf8;
+        border-radius: 14px;
+        width: 420px;
+        padding: 24px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        color: white;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .bg-card h3 {
+        margin: 0;
+        color: #38bdf8;
+        font-size: 14px;
+      }
+      .upload-dropzone {
+        border: 2px dashed #475569;
+        border-radius: 8px;
+        padding: 20px;
+        text-align: center;
+        cursor: pointer;
+        background: #0f172a;
+        transition: border 0.2s;
+      }
+      .upload-dropzone:hover {
+        border-color: #38bdf8;
+      }
+      #preview-canvas {
+        max-width: 100%;
+        max-height: 120px;
+        display: none;
+        margin: 0 auto;
+        border-radius: 6px;
+      }
+
+      select, button, input[type="file"] {
+        background: #1e293b;
+        color: #38bdf8;
+        border: 1px solid #334155;
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+        outline: none;
+        font-family: monospace;
+        font-size: 11px;
+      }
+      button:hover {
+        background: #334155;
+      }
+      #play-avatar-btn {
+        background: #0288d1;
+        color: white;
+      }
+      #play-avatar-btn.active {
+        background: #0284c7;
+      }
+      #view-mode-btn {
+        background: #475569;
+        color: white;
+      }
+      #instructions {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        z-index: 999;
+        color: white;
+        background: rgba(15, 23, 42, 0.85);
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        font-family: sans-serif;
+        font-size: 12px;
+        pointer-events: none;
+      }
+    </style>
+
+    <script>
+      window.isAvatarControlled = false;
+      window.cameraPerspective = 'first';
+      const keysPressed = {};
+
+      window.addEventListener('keydown', e => {
+        keysPressed[e.code] = true;
+        if (e.code === 'KeyV' && window.isAvatarControlled) {
+          toggleCameraPerspective();
+        }
+        if (e.code === 'KeyE') {
+          toggleInventory();
+        }
+        if (document.getElementById('login-overlay').style.display !== 'none') return;
+        if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code)) {
+          const slotIndex = parseInt(e.code.replace('Digit', '')) - 1;
+          selectHotbarSlot(slotIndex);
+        }
+      });
+      window.addEventListener('keyup', e => keysPressed[e.code] = false);
+
+      AFRAME.registerComponent('billboard', {
+        tick: function () {
+          const camera = this.el.sceneEl.camera;
+          if (camera) {
+            this.el.object3D.lookAt(camera.getWorldPosition(new THREE.Vector3()));
+          }
+        }
+      });
+
+      // Procedural 3D DNA Model Animation Component for Medical Lab
+      AFRAME.registerComponent('dna-strand', {
+        tick: function (time, timeDelta) {
+          this.el.object3D.rotation.y += (timeDelta / 1000) * 0.5;
+        }
+      });
+
+      // Reference-Matched 3D Avatar Component
+      AFRAME.registerComponent('pro-avatar', {
+        schema: {
+          outfitStyle: { type: 'string', default: 'image-matched' },
+          isSelf: { type: 'boolean', default: false }
+        },
+
+        init: function () {
+          const el = this.el;
+          this.modelContainer = new THREE.Group();
+          el.setObject3D('mesh', this.modelContainer);
+
+          this.vy = 0;
+          this.animTime = 0;
+          this.buildAvatarGeometry();
+        },
+
+        update: function () {
+          this.buildAvatarGeometry();
+        },
+
+        buildAvatarGeometry: function () {
+          while(this.modelContainer.children.length > 0){ 
+            this.modelContainer.remove(this.modelContainer.children[0]); 
+          }
+
+          const style = this.data.outfitStyle;
+          let shirtColor = 0x8b9a78; // Olive-Green Henley
+          let pantsColor = 0x2563eb; // Blue jeans
+          let shoeColor = 0x1e293b;
+
+          if (style === 'formal-shirt') {
+            shirtColor = 0xf8fafc;
+            pantsColor = 0x334155;
+          } else if (style === 'casual-hoodie') {
+            shirtColor = 0x0284c7;
+            pantsColor = 0x1e293b;
+          } else if (style === 'corporate-suit') {
+            shirtColor = 0x475569;
+            pantsColor = 0x0f172a;
+          }
+
+          const skinMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.6 });
+          const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.5 });
+          const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.6 });
+          const shoeMat = new THREE.MeshStandardMaterial({ color: shoeColor, roughness: 0.7 });
+          const hairMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3 });
+
+          const group = new THREE.Group();
+
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.58, 16), shirtMat);
+          torso.position.set(0, 0.95, 0);
+          torso.castShadow = true;
+          group.add(torso);
+
+          const chestGroup = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.22), shirtMat);
+          chestGroup.position.set(0, 1.12, 0);
+          group.add(chestGroup);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), skinMat);
+          head.position.set(0, 1.42, 0);
+          head.castShadow = true;
+          group.add(head);
+
+          const hair = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.1, 0.24), hairMat);
+          hair.position.set(0, 1.52, -0.01);
+          group.add(hair);
+
+          const armGeo = new THREE.CylinderGeometry(0.05, 0.04, 0.52, 10);
+          const armLeft = new THREE.Mesh(armGeo, shirtMat);
+          armLeft.position.set(-0.23, 0.98, 0);
+          armLeft.rotation.z = 0.15;
+          group.add(armLeft);
+
+          const armRight = new THREE.Mesh(armGeo, shirtMat);
+          armRight.position.set(0.23, 0.98, 0);
+          armRight.rotation.z = -0.15;
+          group.add(armRight);
+
+          const legGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.62, 12);
+          const legLeft = new THREE.Mesh(legGeo, pantsMat);
+          legLeft.position.set(-0.07, 0.38, 0);
+          group.add(legLeft);
+
+          const legRight = new THREE.Mesh(legGeo, pantsMat);
+          legRight.position.set(0.07, 0.38, 0);
+          group.add(legRight);
+
+          const shoeGeo = new THREE.BoxGeometry(0.07, 0.06, 0.15);
+          const shoeLeft = new THREE.Mesh(shoeGeo, shoeMat);
+          shoeLeft.position.set(-0.07, 0.05, 0.03);
+          group.add(shoeLeft);
+
+          const shoeRight = new THREE.Mesh(shoeGeo, shoeMat);
+          shoeRight.position.set(0.07, 0.05, 0.03);
+          group.add(shoeRight);
+
+          this.modelContainer.add(group);
+        },
+
+        tick: function (time, timeDelta) {
+          const deltaSec = timeDelta / 1000;
+          const pos = this.el.object3D.position;
+          const rot = this.el.object3D.rotation;
+
+          this.animTime += deltaSec;
+          if (this.modelContainer) {
+            const breathingScaleY = 1.0 + Math.sin(this.animTime * 2.2) * 0.005;
+            const breathingScaleX = 1.0 + Math.sin(this.animTime * 2.2) * 0.002;
+            this.modelContainer.scale.set(breathingScaleX, breathingScaleY, breathingScaleX);
+          }
+
+          if (this.data.isSelf && window.isAvatarControlled) {
+            const isRunning = keysPressed['ShiftLeft'] || keysPressed['ShiftRight'];
+            const moveSpeed = (isRunning ? 5.2 : 2.6) * deltaSec;
+            const turnSpeed = 1.8 * deltaSec;
+
+            if (keysPressed['KeyA'] || keysPressed['ArrowLeft'])  rot.y += turnSpeed;
+            if (keysPressed['KeyD'] || keysPressed['ArrowRight']) rot.y -= turnSpeed;
+
+            let nextX = pos.x;
+            let nextZ = pos.z;
+
+            if (keysPressed['KeyW'] || keysPressed['ArrowUp']) {
+              nextX -= Math.sin(rot.y) * moveSpeed;
+              nextZ -= Math.cos(rot.y) * moveSpeed;
+            }
+            if (keysPressed['KeyS'] || keysPressed['ArrowDown']) {
+              nextX += Math.sin(rot.y) * moveSpeed;
+              nextZ += Math.cos(rot.y) * moveSpeed;
+            }
+
+            let collisionDetected = false;
+            const buildables = document.querySelectorAll('.buildable');
+            buildables.forEach(block => {
+              const bPos = block.object3D.position;
+              if (Math.abs(nextX - bPos.x) < 0.55 && Math.abs(nextZ - bPos.z) < 0.55) {
+                if (pos.y + 1.4 > bPos.y - 0.5 && pos.y < bPos.y + 0.5) {
+                  collisionDetected = true;
+                }
+              }
+            });
+
+            if (!collisionDetected) {
+              pos.x = nextX;
+              pos.z = nextZ;
+            }
+
+            let targetFloorY = 0;
+            buildables.forEach(block => {
+              const bPos = block.object3D.position;
+              const topY = bPos.y + 0.5;
+              if (Math.abs(pos.x - bPos.x) < 0.5 && Math.abs(pos.z - bPos.z) < 0.5) {
+                if (pos.y >= topY - 0.2 && topY > targetFloorY) {
+                  targetFloorY = topY;
+                }
+              }
+            });
+
+            if (keysPressed['Space'] && pos.y <= targetFloorY + 0.05) {
+              this.vy = 4.0;
+            }
+
+            pos.y += this.vy * deltaSec;
+            if (pos.y > targetFloorY) {
+              this.vy -= 10.0 * deltaSec;
+            } else {
+              pos.y = targetFloorY;
+              this.vy = 0;
+            }
+
+            const rig = document.getElementById('rig').object3D;
+            if (window.cameraPerspective === 'first') {
+              rig.position.set(pos.x, pos.y + 1.6, pos.z);
+            } else {
+              const camDist = 3.2;
+              const camHeight = 2.0;
+              rig.position.set(
+                pos.x + Math.sin(rot.y) * camDist,
+                pos.y + camHeight,
+                pos.z + Math.cos(rot.y) * camDist
+              );
+            }
+            rig.rotation.y = rot.y;
+          }
+        }
+      });
+    </script>
+  </head>
+  <body>
+
+    <!-- Main Container -->
+    <div id="app-container">
+
+      <!-- Profile & Character Customization Setup Modal -->
+      <div id="login-overlay">
+        <div class="login-card">
+          <h2>Virtual School & Campus Setup</h2>
+          <div class="form-group">
+            <label>STUDENT NAME</label>
+            <input type="text" id="prof-name" value="Alex Student">
+          </div>
+          <div class="form-group">
+            <label>FACULTY / PROGRAM</label>
+            <input type="text" id="prof-course" value="Virtual Academy Campus">
+          </div>
+          <div class="form-group">
+            <label>AVATAR ATTIRE & MODEL</label>
+            <select id="prof-style">
+              <option value="image-matched">✨ Reference Image-Matched Character (Olive Henley & Jeans)</option>
+              <option value="formal-shirt">Professional White Shirt & Trousers</option>
+              <option value="casual-hoodie">Student Blue Hoodie</option>
+              <option value="corporate-suit">Formal Academic Suit</option>
+            </select>
+          </div>
+          <button class="submit-btn" onclick="submitProfile()">Enter Virtual School</button>
+        </div>
+      </div>
+
+      <!-- Inventory Modal Screen -->
+      <div id="inventory-screen">
+        <div class="inventory-modal">
+          <div class="inventory-header">
+            <h3>🎒 Educational Component Inventory</h3>
+            <button class="close-inv" onclick="toggleInventory()">✕ Close (E)</button>
+          </div>
+          <p style="margin: 0; font-size: 11px; color: #94a3b8;">Click any item below to equip it into your active hotbar slot.</p>
+          <div class="inventory-grid">
+            <div class="inv-item-card" onclick="equipItem('Logic Gate', '#38bdf8')">
+              <div class="item-preview" style="background: #38bdf8;"></div>
+              <div class="inv-item-info">
+                <h4>Logic Gate</h4>
+                <p>Boolean Branching</p>
+              </div>
+            </div>
+            <div class="inv-item-card" onclick="equipItem('Data Node', '#22c55e')">
+              <div class="item-preview" style="background: #22c55e;"></div>
+              <div class="inv-item-info">
+                <h4>Data Node</h4>
+                <p>Variable Storage</p>
+              </div>
+            </div>
+            <div class="inv-item-card" onclick="equipItem('Algorithm Core', '#a855f7')">
+              <div class="item-preview" style="background: #a855f7;"></div>
+              <div class="inv-item-info">
+                <h4>Algorithm Core</h4>
+                <p>Loop & Execution</p>
+              </div>
+            </div>
+            <div class="inv-item-card" onclick="equipItem('Neural Unit', '#ec4899')">
+              <div class="item-preview" style="background: #ec4899;"></div>
+              <div class="inv-item-info">
+                <h4>Neural Unit</h4>
+                <p>AI & ML Processing</p>
+              </div>
+            </div>
+            <div class="inv-item-card" onclick="equipItem('Circuit Block', '#64748b')">
+              <div class="item-preview" style="background: #64748b;"></div>
+              <div class="inv-item-info">
+                <h4>Circuit Block</h4>
+                <p>Hardware Architecture</p>
+              </div>
+            </div>
+            <div class="inv-item-card" onclick="equipItem('Syntax Module', '#f97316')">
+              <div class="item-preview" style="background: #f97316;"></div>
+              <div class="inv-item-info">
+                <h4>Syntax Module</h4>
+                <p>Code Compilation</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Environment Generator Modal -->
+      <div id="bg-modal">
+        <div class="bg-card">
+          <div class="inventory-header" style="border-bottom: 1px solid #334155; padding-bottom: 8px;">
+            <h3>🖼️ AI Image-to-Environment Generator</h3>
+            <button class="close-inv" onclick="toggleBgModal()">✕</button>
+          </div>
+          <p style="margin: 0; font-size: 11px; color: #94a3b8;">Upload an image reference. The generator will analyze its dominant color tones to synthesize a matching 3D procedural environment.</p>
+          <div class="upload-dropzone" onclick="document.getElementById('bg-file-input').click()">
+            <span id="upload-label" style="font-size: 12px; color: #38bdf8;">📂 Click to Upload Image Reference</span>
+            <input type="file" id="bg-file-input" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
+            <canvas id="preview-canvas"></canvas>
+          </div>
+          <button class="submit-btn" onclick="generateBackgroundFromImage()" id="gen-btn" disabled style="opacity: 0.5;">Synthesize Environment</button>
+        </div>
+      </div>
+
+      <!-- Instructions Overlay -->
+      <div id="instructions">
+        <b>Navigation Controls:</b><br>
+        • <b>WASD / Arrow Keys:</b> Walk through Campus & Classrooms<br>
+        • <b>Space:</b> Jump | <b>E Key:</b> Inventory Screen<br>
+        • <b>V Key / UI Button:</b> Toggle 1st / 3rd Person View<br>
+        • <b>Mouse Click:</b> Place Educational Block<br>
+        • <b>Shift + Click:</b> Remove Block
+      </div>
+
+      <!-- UI Controls & Hotbar -->
+      <div id="ui-container">
+        <div class="panel-row">
+          <label style="color: white; font-size: 11px;">AVATAR:</label>
+          <button id="play-avatar-btn" onclick="togglePlayableAvatar()">💻 Take Control</button>
+          <button id="view-mode-btn" onclick="toggleCameraPerspective()" style="display:none;">👁️ 1st Person</button>
+          <button onclick="respawnAvatar()">🔄 Reset</button>
+          <button onclick="toggleInventory()">🎒 Inventory (E)</button>
+
+          <label style="color: white; font-size: 11px; margin-left: 10px;">CAMPUS ENV:</label>
+          <select id="env-select" onchange="changeEnvironment(this.value)">
+            <option value="default">🏛️ Modern Plaza</option>
+            <option value="forest">🌲 Campus Park</option>
+            <option value="contact">🏙️ Tech Hub</option>
+          </select>
+          <button onclick="toggleBgModal()" style="background: #0288d1; color: white;">✨ Auto-Gen BG</button>
+        </div>
+
+        <!-- Hotbar -->
+        <div class="hotbar" id="hotbar">
+          <div class="hotbar-slot selected" id="h-slot-0" onclick="selectHotbarSlot(0)">
+            <span class="key-num">1</span>
+            <div class="item-preview" style="background: #38bdf8;"></div>
+          </div>
+          <div class="hotbar-slot" id="h-slot-1" onclick="selectHotbarSlot(1)">
+            <span class="key-num">2</span>
+            <div class="item-preview" style="background: #22c55e;"></div>
+          </div>
+          <div class="hotbar-slot" id="h-slot-2" onclick="selectHotbarSlot(2)">
+            <span class="key-num">3</span>
+            <div class="item-preview" style="background: #a855f7;"></div>
+          </div>
+          <div class="hotbar-slot" id="h-slot-3" onclick="selectHotbarSlot(3)">
+            <span class="key-num">4</span>
+            <div class="item-preview" style="background: #ec4899;"></div>
+          </div>
+          <div class="hotbar-slot" id="h-slot-4" onclick="selectHotbarSlot(4)">
+            <span class="key-num">5</span>
+            <div class="item-preview" style="background: #64748b;"></div>
+          </div>
+          <div class="hotbar-slot" id="h-slot-5" onclick="selectHotbarSlot(5)">
+            <span class="key-num">6</span>
+            <div class="item-preview" style="background: #f97316;"></div>
+          </div>
+        </div>
+      </div>
+
+      <a-scene embedded xr-mode-ui="enabled: true;" physics="gravity: -9.8" style="width: 100%; height: 100%;">
+        <a-entity id="world-env" environment="preset: default; skyType: atmosphere; lighting: distant; ground: flat;"></a-entity>
+
+        <!-- ================= VIRTUAL SCHOOL BUILDING ================= -->
+        <!-- Main School Exterior & Hallway Structure -->
+        <a-box position="0 2 -8" width="16" height="4" depth="1" color="#1e293b" dynamic-body="shape: box; mass: 0"></a-box>
+        <!-- School Signage Banner -->
+        <a-box position="0 3.5 -7.4" width="4" height="0.6" depth="0.1" color="#0288d1"></a-box>
+        <a-text value="VIRTUAL ACADEMY CAMPUS" align="center" position="0 3.5 -7.33" width="6" color="#ffffff"></a-text>
+
+        <!-- Classroom 1: Medical Science Lab (Left Wing) -->
+        <a-box position="-6 2 -13" width="6" height="4" depth="8" color="#0f172a" dynamic-body="shape: box; mass: 0"></a-box>
+        <a-text value="Medical Science Lab: DNA & Genetics" align="center" position="-6 3.6 -9.05" width="4" color="#38bdf8"></a-text>
+        
+        <!-- Procedural 3D DNA Double-Helix Model -->
+        <a-entity position="-6 1.8 -12" dna-strand>
+          <a-sphere position="0 -1 0.4" radius="0.12" color="#38bdf8"></a-sphere>
+          <a-sphere position="0 -0.6 -0.4" radius="0.12" color="#22c55e"></a-sphere>
+          <a-cylinder position="0 -0.8 0" radius="0.03" height="0.8" rotation="0 0 90" color="#94a3b8"></a-cylinder>
+
+          <a-sphere position="0 -0.2 -0.4" radius="0.12" color="#38bdf8"></a-sphere>
+          <a-sphere position="0 0.2 0.4" radius="0.12" color="#22c55e"></a-sphere>
+          <a-cylinder position="0 0 0" radius="0.03" height="0.8" rotation="0 0 90" color="#94a3b8"></a-cylinder>
+
+          <a-sphere position="0 0.6 0.4" radius="0.12" color="#38bdf8"></a-sphere>
+          <a-sphere position="0 1.0 -0.4" radius="0.12" color="#22c55e"></a-sphere>
+          <a-cylinder position="0 0.8 0" radius="0.03" height="0.8" rotation="0 0 90" color="#94a3b8"></a-cylinder>
+        </a-entity>
+
+
+        <!-- Classroom 2: Information Technology Lab (Right Wing) -->
+        <a-box position="6 2 -13" width="6" height="4" depth="8" color="#0f172a" dynamic-body="shape: box; mass: 0"></a-box>
+        <a-text value="IT & Software Development Lab" align="center" position="6 3.6 -9.05" width="4" color="#22c55e"></a-text>
+        
+        <!-- Server Racks & Workstations in IT Room -->
+        <a-box position="5 1.5 -13" width="1.2" height="2.5" depth="0.8" color="#1e293b" dynamic-body="shape: box; mass: 0"></a-box>
+        <a-box position="5 2.2 -12.58" width="0.8" height="0.1" depth="0.02" color="#38bdf8"></a-box>
+        <a-box position="7 0.75 -13" width="2.0" height="0.08" depth="0.8" color="#334155" dynamic-body="shape: box; mass: 0"></a-box>
+        <a-box position="7 1.25 -13.1" width="0.8" height="0.5" depth="0.05" color="#1e293b"></a-box>
+
+
+        <!-- Playable Avatar -->
+        <a-entity id="avatar" pro-avatar="outfitStyle: image-matched; isSelf: true" position="0 0 0">
+          <a-entity position="0 2.3 0" billboard>
+            <a-plane width="2.4" height="0.85" color="#0f172a" opacity="0.85"></a-plane>
+            <a-text id="tag-name" value="Alex Student" align="center" position="0 0.24 0.01" width="4.5" color="#38bdf8" bold="true"></a-text>
+            <a-text id="tag-course" value="Virtual Academy Campus" align="center" position="0 0.05 0.01" width="3.2" color="#ffffff"></a-text>
+            <a-text id="tag-details" value="Student Scholar" align="center" position="0 -0.15 0.01" width="2.8" color="#94a3b8"></a-text>
+          </a-entity>
+        </a-entity>
+
+        <!-- Camera Rig -->
+        <a-entity id="rig" position="0 1.6 4">
+          <a-camera id="camera" look-controls wasd-controls="acceleration: 25">
+            <a-cursor id="cursor" color="#38bdf8" far="20" raycaster="objects: .buildable, .environmentGround"></a-cursor>
+          </a-camera>
+        </a-entity>
+
+        <!-- Interactive Collaborative Blocks -->
+        <a-box class="buildable" position="0 0.5 -3" color="#38bdf8" dynamic-body="shape: box; mass: 0"></a-box>
+        <a-box class="buildable" position="1 0.5 -3" color="#22c55e" dynamic-body="shape: box; mass: 0"></a-box>
+      </a-scene>
+
+    </div>
+
+    <script>
+      let activeColor = '#38bdf8';
+      let activeSlotIndex = 0;
+      let sampledDominantColor = '#38bdf8';
+      const hotbarItems = [
+        { name: 'Logic Gate', color: '#38bdf8' },
+        { name: 'Data Node', color: '#22c55e' },
+        { name: 'Algorithm Core', color: '#a855f7' },
+        { name: 'Neural Unit', color: '#ec4899' },
+        { name: 'Circuit Block', color: '#64748b' },
+        { name: 'Syntax Module', color: '#f97316' }
+      ];
+
+      const scene = document.querySelector('a-scene');
+      const envEntity = document.getElementById('world-env');
+
+      function submitProfile() {
+        const name = document.getElementById('prof-name').value || "Alex Student";
+        const course = document.getElementById('prof-course').value || "Virtual Academy Campus";
+        const outfitStyle = document.getElementById('prof-style').value;
+
+        const avatarEl = document.getElementById('avatar');
+        avatarEl.setAttribute('pro-avatar', `outfitStyle: ${outfitStyle}; isSelf: true`);
+
+        document.getElementById('tag-name').setAttribute('value', name);
+        document.getElementById('tag-course').setAttribute('value', course);
+
+        document.getElementById('login-overlay').style.display = 'none';
+      }
+
+      function toggleInventory() {
+        const inv = document.getElementById('inventory-screen');
+        inv.style.display = inv.style.display === 'flex' ? 'none' : 'flex';
+      }
+
+      function toggleBgModal() {
+        const modal = document.getElementById('bg-modal');
+        modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
+      }
+
+      function handleImageUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onload = function() {
+            const canvas = document.getElementById('preview-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            canvas.style.display = 'block';
+            document.getElementById('upload-label').style.display = 'none';
+
+            const pixelData = ctx.getImageData(img.width / 2, img.height / 2, 1, 1).data;
+            const hexColor = "#" + ((1 << 24) + (pixelData[0] << 16) + (pixelData[1] << 8) + pixelData[2]).toString(16).slice(1);
+            sampledDominantColor = hexColor;
+
+            const genBtn = document.getElementById('gen-btn');
+            genBtn.removeAttribute('disabled');
+            genBtn.style.opacity = '1.0';
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function generateBackgroundFromImage() {
+        const presets = ['default', 'contact', 'egypt', 'checkerboard', 'forest', 'volcano'];
+        const randomPreset = presets[Math.floor(Math.random() * presets.length)];
+        
+        envEntity.setAttribute('environment', `preset: ${randomPreset}; skyType: gradient; skyColor: ${sampledDominantColor}; horizonColor: #0f172a; lighting: point;`);
+        toggleBgModal();
+      }
+
+      function selectHotbarSlot(index) {
+        if (index < 0 || index >= hotbarItems.length) return;
+        activeSlotIndex = index;
+        activeColor = hotbarItems[index].color;
+
+        document.querySelectorAll('.hotbar-slot').forEach(s => s.classList.remove('selected'));
+        document.getElementById(`h-slot-${index}`).classList.add('selected');
+      }
+
+      function equipItem(itemName, itemColor) {
+        hotbarItems[activeSlotIndex] = { name: itemName, color: itemColor };
+        activeColor = itemColor;
+
+        const slotEl = document.getElementById(`h-slot-${activeSlotIndex}`);
+        slotEl.querySelector('.item-preview').style.background = itemColor;
+
+        toggleInventory();
+      }
+
+      function togglePlayableAvatar() {
+        const btn = document.getElementById('play-avatar-btn');
+        const viewBtn = document.getElementById('view-mode-btn');
+        const cameraEl = document.getElementById('camera');
+
+        window.isAvatarControlled = !window.isAvatarControlled;
+
+        if (window.isAvatarControlled) {
+          btn.textContent = "💻 Exit Control";
+          btn.classList.add('active');
+          viewBtn.style.display = 'inline-block';
+          cameraEl.removeAttribute('wasd-controls');
+        } else {
+          btn.textContent = "💻 Take Control";
+          btn.classList.remove('active');
+          viewBtn.style.display = 'none';
+          window.cameraPerspective = 'first';
+          viewBtn.textContent = "👁️ 1st Person";
+          cameraEl.setAttribute('wasd-controls', 'acceleration: 25');
+        }
+      }
+
+      function toggleCameraPerspective() {
+        const viewBtn = document.getElementById('view-mode-btn');
+        if (window.cameraPerspective === 'first') {
+          window.cameraPerspective = 'third';
+          viewBtn.textContent = "👁️ 3rd Person";
+        } else {
+          window.cameraPerspective = 'first';
+          viewBtn.textContent = "👁️ 1st Person";
+        }
+      }
+
+      function respawnAvatar() {
+        const avatar = document.getElementById('avatar');
+        avatar.object3D.position.set(0, 0, 0);
+        avatar.object3D.rotation.set(0, 0, 0);
+      }
+
+      function changeEnvironment(presetName) {
+        envEntity.setAttribute('environment', `preset: ${presetName};`);
+      }
+
+      scene.addEventListener('click', (e) => {
+        const cursor = document.getElementById('cursor');
+        const raycaster = cursor.components.raycaster;
+        const intersection = raycaster.getIntersection(e.target);
+
+        if (!intersection) return;
+        const clickedElement = intersection.object.el;
+
+        if (e.shiftKey) {
+          if (clickedElement && clickedElement.tagName.toLowerCase() === 'a-box' && clickedElement.classList.contains('buildable')) {
+            clickedElement.parentNode.removeChild(clickedElement);
+          }
+          return;
+        }
+
+        const point = intersection.point;
+        const normal = intersection.face ? intersection.face.normal : { x: 0, y: 1, z: 0 };
+
+        const posX = Math.floor(point.x + normal.x * 0.5) + 0.5;
+        const posY = Math.max(0.5, Math.floor(point.y + normal.y * 0.5) + 0.5);
+        const posZ = Math.floor(point.z + normal.z * 0.5) + 0.5;
+
+        const newBlock = document.createElement('a-box');
+        newBlock.setAttribute('position', `${posX} ${posY} ${posZ}`);
+        newBlock.setAttribute('color', activeColor);
+        newBlock.setAttribute('class', 'buildable');
+        newBlock.setAttribute('dynamic-body', 'shape: box; mass: 0');
+        scene.appendChild(newBlock);
+      });
+    </script>
+  </body>
+</html>
